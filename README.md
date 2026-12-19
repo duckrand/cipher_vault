@@ -93,8 +93,8 @@ INLAG-MRB5S-P6VZT-PCOJ7-JVCIB-XK6N7-5F5HN-SQUAK-PFF5A-CIHJM-N2PSU-OHX3B-GTWX4-I2
 如果想把文件内容加密成**可打印或手抄的文字**，加密时指定 `-f base32`。解密时会自动识别格式。
 
 ```bash
-./cipher_vault encrypt -i recovery.txt -f base32 -o backup.txt
-./cipher_vault decrypt -i backup.txt -o restored-from-paper.txt
+./cipher_vault encrypt -i recovery.txt -f base32 -o recovery_backup.txt
+./cipher_vault decrypt -i recovery_backup.txt -o restored-from-paper.txt
 ```
 
 - `-i` 指定输入文件，`-o` 指定新文件。单个文件最大 100 MiB。
@@ -106,16 +106,16 @@ INLAG-MRB5S-P6VZT-PCOJ7-JVCIB-XK6N7-5F5HN-SQUAK-PFF5A-CIHJM-N2PSU-OHX3B-GTWX4-I2
 从文件生成备份页：
 
 ```bash
-./cipher_vault encrypt -i recovery.txt -f qr -o backup.html
+./cipher_vault encrypt -i recovery.txt -f qr -o recovery_backup.html
 ```
 
 也可以直接输入文字，单独一行输入 `:end` 结束：
 
 ```bash
-./cipher_vault encrypt -f qr -o backup.html
+./cipher_vault encrypt -f qr -o recovery_backup.html
 ```
 
-用浏览器离线打开 `backup.html`，预览并打印全部页面。二维码里是无分组的 Base32 密文，下方保留完整密文，默认每 5 个字符一组，方便手抄。生成和打开备份页都无需联网。
+用浏览器离线打开 `recovery_backup.html`，预览并打印全部页面。二维码里是无分组的 Base32 密文，下方保留完整密文，默认每 5 个字符一组，方便手抄。生成和打开备份页都无需联网。
 
 1. 用手机离线扫码，复制完整密文。扫码失败时，可以手抄二维码下方的文字。
 2. 运行 `./cipher_vault decrypt`，粘贴密文，换行后单独输入 `:end`，再输入主密码。
