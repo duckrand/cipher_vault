@@ -28,20 +28,15 @@ const (
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-<title>Cipher Vault · 离线备份</title>
+<title>备份</title>
 <style>
 @page { size: A4; margin: 12mm }
 body { margin: 0 auto; max-width: 180mm; padding: 6mm; color: #141c27; background: white; font: 14px system-ui,sans-serif }
-header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid; padding-bottom: 2mm }
-strong { font-size: 18px }
 img { display: block; margin: 3mm auto; width: 94mm; max-width: 100%%; image-rendering: pixelated }
-h1 { font-size: 14px; margin: 0; border-top: 1px solid; padding: 3mm 0 2mm }
-pre { margin: 0; font: 14px/1.5 monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all }
+pre { border-top: 1px solid; padding-top: 3mm; margin: 0; font: 14px/1.5 monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all }
 @media print { body { padding: 0 } pre { font: 8pt/1.15 "Courier New", monospace } }
 </style>
-<header><strong>Cipher Vault</strong></header>
-<img alt="Base32 密文二维码" src="data:image/png;base64,%s">
-<h1>Base32 密文</h1>
+<img alt="二维码" src="data:image/png;base64,%s">
 <pre>%s</pre>
 </html>
 ` // 自包含打印页, 图片和文本均由本地生成

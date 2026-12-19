@@ -122,6 +122,13 @@ func TestQRPage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// 检查整个页面, 包括浏览器标题和不可见的元数据
+		html := strings.ToLower(string(page))
+		for _, marker := range []string{"cipher vault", "cipher_vault", "cipher-vault", "duckrand", "github.com"} {
+			if strings.Contains(html, marker) {
+				t.Fatalf("备份页含有项目标识 %q", marker)
+			}
+		}
 		if !bytes.Contains(page, []byte(src)) ||
 			!strings.Contains(string(page), "<pre>"+string(Encode(data, grouped))+"</pre>") {
 			t.Fatal("二维码或备用密文缺失")

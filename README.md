@@ -115,6 +115,8 @@ INLAG-MRB5S-P6VZT-PCOJ7-JVCIB-XK6N7-5F5HN-SQUAK-PFF5A-CIHJM-N2PSU-OHX3B-GTWX4-I2
 ./cipher_vault encrypt -f qr -o recovery_backup.html
 ```
 
+从文件生成备份页时，省略 `-o` 会在输入文件名后追加 `.html`，例如 `recovery.txt.html`。
+
 用浏览器离线打开 `recovery_backup.html`，预览并打印全部页面。二维码里是无分组的 Base32 密文，下方保留完整密文，默认每 5 个字符一组，方便手抄。生成和打开备份页都无需联网。
 
 1. 用手机离线扫码，复制完整密文。扫码失败时，可以手抄二维码下方的文字。
