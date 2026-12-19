@@ -1,0 +1,27 @@
+name: 发布
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test ./...
+      - run: make
+      - run: |
+          cp dist/cipher_vault cipher_vault-linux-amd64
+          sha256sum cipher_vault-linux-amd64 > SHA256SUMS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" cipher_vault-linux-amd64 SHA256SUMS --verify-tag --generate-notes
