@@ -102,7 +102,24 @@ func TestCLI(t *testing.T) {
 			t.Fatal(command, log)
 		}
 	}
-	pwd := " demo CV2 \n"
+	pwd := " demo CV3 \n"
+	// 模拟二维码损坏后直接使用下方的备用密文恢复
+	run(1, "", "encrypt", "-f", "qr")
+	run(0, "纸质备份\n:end\n"+pwd+pwd, "encrypt", "-f", "qr", "-o", "backup.html")
+	page, err := os.ReadFile(filepath.Join(dir, "backup.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, tail, start := strings.Cut(string(page), "<pre>")
+	backup, _, end := strings.Cut(tail, "</pre>")
+	if !start || !end || strings.Contains(string(page), "纸质备份") || strings.Contains(string(page), strings.TrimSpace(pwd)) {
+		t.Fatal("备份页缺少密文或泄露了输入")
+	}
+	out, log = run(0, backup+"\n:end\n"+pwd, "decrypt")
+	if out != "纸质备份" {
+		t.Fatal(out, log)
+	}
+
 	out, log = run(0, "wrong\n"+pwd, "verify", "-i", "vector")
 	if out != "认证成功\n" || strings.Contains(log, "测试") || strings.Contains(log, "demo") || strings.Count(log, "请输入主密码: ") != 2 {
 		t.Fatal(out, log)
@@ -113,7 +130,7 @@ func TestCLI(t *testing.T) {
 		t.Fatal(out, log)
 	}
 	restored, err := os.ReadFile(filepath.Join(dir, "restored"))
-	if err != nil || string(restored) != "测试\nCV2" {
+	if err != nil || string(restored) != "测试\nCV3" {
 		t.Fatal(err, string(restored))
 	}
 	out, log = run(0, "0000"+strings.Repeat("Ab9F", 9)+"\n:end\n"+pwd+pwd, "encrypt", "--no-group")

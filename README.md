@@ -46,7 +46,7 @@ cd dist
 加密成功
 
 ================================================================
-INLAF-NIRFZ-EKCVQ-KOUOP-TQUSF-KO256-TSN6L-INT46-PH5ZK-Z6655-MV6FN-VWIDW-PA7OV-GVQU7-PJFIX-IU3WW-BUCZT-KKYAC-TTLC7-MFFZD-KULYS-RNXQZ-O6ADD-CLHRM-PG3YH-IWQEA-7BG
+INLAG-MRB5S-P6VZT-PCOJ7-JVCIB-XK6N7-5F5HN-SQUAK-PFF5A-CIHJM-N2PSU-OHX3B-GTWX4-I24HY-ASYER-QQ2CV-VQBQA-FBUSI-YDXG2-R3YQ2-V6FMC-TAAVS-7EPER-HXBWE-GS6S2-N2MCR-EZK
 ================================================================
 ```
 
@@ -101,8 +101,29 @@ INLAF-NIRFZ-EKCVQ-KOUOP-TQUSF-KO256-TSN6L-INT46-PH5ZK-Z6655-MV6FN-VWIDW-PA7OV-GV
 - 加密后原文件仍然保留。解密必须指定输出文件，已有文件不会被覆盖。
 - 在 WSL 中看到黄色权限警告时，程序仍会继续写入，其他用户可能读到恢复的明文。建议将明文保存到个人目录，例如 `-o "$HOME/restored.txt"`。
 
+## 打印二维码备份
+
+从文件生成备份页：
+
+```bash
+./cipher_vault encrypt -i recovery.txt -f qr -o backup.html
+```
+
+也可以直接输入文字，单独一行输入 `:end` 结束：
+
+```bash
+./cipher_vault encrypt -f qr -o backup.html
+```
+
+用浏览器离线打开 `backup.html`，预览并打印全部页面。二维码里是无分组的 Base32 密文，下方保留完整密文，默认每 5 个字符一组，方便手抄。生成和打开备份页都无需联网。
+
+1. 用手机离线扫码，复制完整密文。扫码失败时，可以手抄二维码下方的文字。
+2. 运行 `./cipher_vault decrypt`，粘贴密文，换行后单独输入 `:end`，再输入主密码。
+
+单个二维码最多容纳 2119 字节的二进制密文。超限时请分开加密，或改用 `-f base32`。打印后请实际扫码恢复一次，核对内容。
+
 ## 备份前请注意
 
 - 使用独立的长主密码，与纸质密文分开保管。输入和恢复原文时注意避开录屏和终端日志。
-- 请保留可用的程序副本。当前版本只支持 CV2，旧版备份请用对应版本恢复。
+- 请保留一份加密时使用的程序，方便日后离线恢复。
 - 项目尚未经过独立安全审查。请实际恢复并核对内容，保留另一份可靠备份。

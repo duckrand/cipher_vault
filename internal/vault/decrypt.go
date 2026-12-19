@@ -1,8 +1,11 @@
 package vault
 
 import (
+	"bytes"
+	"compress/flate"
 	"encoding/hex"
 	"errors"
+	"io"
 
 	"cipher_vault/internal/crypto"
 	"cipher_vault/internal/format"
@@ -24,12 +27,40 @@ func Decrypt(data, password []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	// 仅在认证成功后解释类型字节, 原始内容直接交给调用方清理
+	// 认证通过后才能解释类型字节并解压
+	return unpack(encoded)
+}
+
+// 还原已认证的载荷, 原始数据由调用方清理, 其他编码在还原后立即清理
+func unpack(encoded []byte) ([]byte, error) {
+	if len(encoded) == 0 {
+		return nil, errors.New("密文缺少载荷类型")
+	}
 	if encoded[0] == raw {
 		return encoded[1:], nil
 	}
 	defer clear(encoded)
+	if encoded[0] == deflated {
+		return inflate(encoded[1:])
+	}
 	return unpackHex(encoded)
+}
+
+// 只接受单个完整的 DEFLATE 流, 多读一字节区分恰好达到上限和超限
+func inflate(data []byte) ([]byte, error) {
+	src := bytes.NewReader(data)
+	r := flate.NewReader(src)
+	plain, err := io.ReadAll(io.LimitReader(r, format.MaxPlain+1))
+	err = errors.Join(err, r.Close())
+	if len(plain) > format.MaxPlain {
+		clear(plain)
+		return nil, errors.New("解压后明文超过 100 MiB")
+	}
+	if err != nil || src.Len() != 0 {
+		clear(plain)
+		return nil, errors.New("压缩载荷损坏或包含尾随数据")
+	}
+	return plain, nil
 }
 
 // 严格检查类型、长度和分组信息, 再按字符位置恢复大小写和分隔符

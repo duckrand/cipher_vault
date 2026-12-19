@@ -9,7 +9,7 @@ import (
 func Parse(b []byte) (Header, error) {
 	var h Header
 	if len(b) < MinBinary || len(b) > MaxBinary || string(b[:len(Magic)]) != Magic {
-		return h, errors.New("CV2 魔数或容器长度错误")
+		return h, errors.New("密文格式或长度错误")
 	}
 	if b[len(Magic)] != Version {
 		return h, errors.New("不支持的密文版本")

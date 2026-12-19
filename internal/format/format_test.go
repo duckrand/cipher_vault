@@ -2,15 +2,18 @@ package format
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/hex"
 	"strings"
 	"testing"
+
+	"rsc.io/qr"
 )
 
 // 还原公开测试向量中的二进制容器
 func vector(t testing.TB) []byte {
 	t.Helper()
-	b, err := hex.DecodeString("435602000102030405060708090a0b0c0d0e0f101112131415161718191a1bac9e6b89718d157c7ad8f95dff4ab9ba2f39e39cf6367f6f64d07b")
+	b, err := hex.DecodeString("435603000102030405060708090a0b0c0d0e0f101112131415161718191a1bf0cdbb417315e1c3b03663624c38b11d433f5f1dc2808f40891f6e")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,13 +36,20 @@ func TestParse(t *testing.T) {
 			}
 		}
 	}
+	previous := bytes.Clone(b)
+	previous[2] = 2
+	for _, old := range [][]byte{previous, Encode(previous, true)} {
+		if _, _, err := Decode(old, Auto); err == nil {
+			t.Fatal("接受旧版容器")
+		}
+	}
 	for i := range MinBinary {
 		if _, err := Parse(b[:i]); err == nil {
 			t.Fatal(i)
 		}
 	}
 	if HeaderSize != 31 || MinBinary != 48 || MaxBinary != 104857648 {
-		t.Fatal("CV2 长度常量错误")
+		t.Fatal("密文长度常量错误")
 	}
 }
 
@@ -47,7 +57,7 @@ func TestParse(t *testing.T) {
 func TestBase32(t *testing.T) {
 	b := vector(t)
 	s := string(Encode(b, true))
-	if s != "INLAE-AABAI-BQIBI-GA4EA-SCQLB-QGQ4D-YQCEJ-BGFAV-CYLRQ-GI2DO-WJ424-JOGGR-K7D23-D4V37-2KXG5-C6OPD-TT3DM-73PMT-IHW" {
+	if s != "INLAG-AABAI-BQIBI-GA4EA-SCQLB-QGQ4D-YQCEJ-BGFAV-CYLRQ-GI2DP-YM3O2-BOMK6-DQ5QG-ZRWET-BYWEO-UGP27-DXBIB-D2ARE-PW4" {
 		t.Fatal(s)
 	}
 	compact := string(Encode(b, false))
@@ -60,7 +70,7 @@ func TestBase32(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, txt := range []string{"", s[4:], " " + s, "CV2-" + s, "CVX-" + s, s + "=", s + "0", s + "!", s + "Ａ", s[:len(s)-1] + "X", s[:len(s)-1]} {
+	for _, txt := range []string{"", s[4:], " " + s, "CV3-" + s, "CVX-" + s, s + "=", s + "0", s + "!", s + "Ａ", s[:len(s)-1] + "5", s[:len(s)-1]} {
 		for _, mode := range []string{Auto, Base32} {
 			if _, _, err := Decode([]byte(txt), mode); err == nil {
 				t.Fatal(txt)
@@ -91,4 +101,30 @@ func FuzzDecode(f *testing.F) {
 			t.Fatal("重新编码不一致")
 		}
 	})
+}
+
+// 检查单码容量边界和两种分组方式下的完整备用密文
+func TestQRPage(t *testing.T) {
+	data := make([]byte, maxQRBytes+1)
+	copy(data, vector(t))
+	if page, err := QRPage(data, true); err == nil || page != nil {
+		t.Fatal("超限密文不应生成备份页")
+	}
+	data = data[:maxQRBytes]
+	// 两种排版都必须使用无分组的 Base32 二维码
+	code, err := qr.Encode(string(Encode(data, false)), qr.M)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())
+	for _, grouped := range []bool{true, false} {
+		page, err := QRPage(data, grouped)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Contains(page, []byte(src)) ||
+			!strings.Contains(string(page), "<pre>"+string(Encode(data, grouped))+"</pre>") {
+			t.Fatal("二维码或备用密文缺失")
+		}
+	}
 }

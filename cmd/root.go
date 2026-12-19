@@ -16,7 +16,7 @@ import (
 type options struct {
 	input  string // 输入文件, 例如 backup.cv
 	output string // 输出文件, 例如 restored.pdf
-	text   string // Base32 密文, 例如 INLAE-AABAI-…
+	text   string // Base32 密文, 例如 INLAG-AABAI-…
 	mode   string // 编码, 例如 base32
 }
 

@@ -2,14 +2,16 @@ package vault
 
 import (
 	"bytes"
+	"compress/flate"
 	"encoding/hex"
 	"errors"
+	"fmt"
 
 	"cipher_vault/internal/crypto"
 	"cipher_vault/internal/format"
 )
 
-// 使用新生成的盐和随机数将明文封装为 CV2 二进制容器
+// 使用新生成的盐和随机数将明文封装为二进制密文
 func Encrypt(plain, password []byte) ([]byte, error) {
 	if len(plain) > format.MaxPlain {
 		return nil, errors.New("明文超过 100 MiB")
@@ -25,7 +27,10 @@ func Encrypt(plain, password []byte) ([]byte, error) {
 	defer clear(key)
 	// 以最终写入容器的完整头部作为 AAD, 让认证标签同时保护公开字段和载荷
 	header := h.Marshal()
-	encoded := pack(plain)
+	encoded, err := pack(plain)
+	if err != nil {
+		return nil, err
+	}
 	defer clear(encoded)
 	payload, err := crypto.Seal(key, h.Nonce, encoded, header)
 	if err != nil {
@@ -34,17 +39,36 @@ func Encrypt(plain, password []byte) ([]byte, error) {
 	return append(header, payload...), nil
 }
 
-// 仅对能逐字节还原的十六进制文本启用紧凑编码, 其他内容原样保存
-func pack(plain []byte) []byte {
-	if len(plain) >= digits && len(plain) < 2*digits {
-		if encoded := packHex(plain); encoded != nil {
-			return encoded
-		}
+// 比较原文、十六进制编码和压缩结果, 仅在更短时选择 DEFLATE
+func pack(plain []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	buf.WriteByte(deflated)
+	w, err := flate.NewWriter(&buf, flate.BestCompression)
+	if err == nil {
+		_, err = w.Write(plain)
+		err = errors.Join(err, w.Close())
 	}
-	out := make([]byte, 1+len(plain))
-	out[0] = raw
-	copy(out[1:], plain)
-	return out
+	if err != nil {
+		clear(buf.Bytes())
+		return nil, fmt.Errorf("压缩失败: %w", err)
+	}
+	var compact []byte
+	if len(plain) >= digits && len(plain) < 2*digits {
+		compact = packHex(plain)
+	}
+	if compact != nil && len(compact) <= buf.Len() {
+		clear(buf.Bytes())
+		return compact, nil
+	}
+	clear(compact)
+	// 两种载荷都包含一个类型字节, 未节省空间时复用缓冲区保存原文
+	if buf.Len() >= 1+len(plain) {
+		clear(buf.Bytes())
+		buf.Reset()
+		buf.WriteByte(raw)
+		buf.Write(plain)
+	}
+	return buf.Bytes(), nil
 }
 
 // 识别固定组宽的十六进制文本, 将分组信息和大小写标记一同加密

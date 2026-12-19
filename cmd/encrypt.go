@@ -19,49 +19,46 @@ func NewEncryptCmd() *cobra.Command {
 	var o options
 	var noGroup bool
 	c := &cobra.Command{Use: encryptName, Short: "加密文本或文件", RunE: func(c *cobra.Command, _ []string) error {
-		file := c.Flags().Changed("input")
-		// 仅在省略格式时应用默认值, 显式传入空值也应报错
-		if !c.Flags().Changed("format") {
-			o.mode = format.Base32
-			if file {
-				o.mode = format.Binary
-			}
+		// 设置默认参数
+		setEncryptDefaults(c, &o)
+
+		// 校验加密参数
+		if err := validateEncryptOptions(c, &o, noGroup); err != nil {
+			return err
 		}
-		if o.mode != format.Binary && o.mode != format.Base32 {
-			return errors.New("加密格式须为 binary 或 base32")
-		}
-		if noGroup && o.mode != format.Base32 {
-			return errors.New("--no-group 仅适用于 Base32 输出")
-		}
-		if file && !c.Flags().Changed("output") {
-			o.output = o.input + binarySuffix
-			if o.mode == format.Base32 {
-				o.output = o.input + textSuffix
-			}
-		}
-		if file || c.Flags().Changed("output") {
-			if err := storage.CheckOutput(o.output); err != nil {
-				return err
-			}
-		}
+
+		// 读取明文
 		plain, err := o.read(c, format.MaxPlain)
 		if err != nil {
 			return err
 		}
 		defer clear(plain)
-		if !file {
+
+		if !c.Flags().Changed("input") {
 			fmt.Fprintln(os.Stderr)
 		}
+
+		// 输入主密码
 		pwd, err := terminal.Password(true)
 		if err != nil {
 			return err
 		}
 		defer clear(pwd)
+
+		// 执行加密
 		b, err := vault.Encrypt(plain, pwd)
 		if err != nil {
 			return err
 		}
-		if o.mode == format.Base32 {
+
+		// 输出密文
+		switch o.mode {
+		case format.QR:
+			b, err = format.QRPage(b, !noGroup)
+			if err != nil {
+				return err
+			}
+		case format.Base32:
 			b = format.Encode(b, !noGroup)
 			if o.output == "" {
 				b = append(b, '\n')
@@ -76,8 +73,55 @@ func NewEncryptCmd() *cobra.Command {
 	c.Flags().BoolVar(&noGroup, "no-group", false, "省略 Base32 正文中的分组连字符")
 	o.inputFlag(c)
 	o.outputFlag(c)
-	c.Flags().StringVarP(&o.mode, "format", "f", "", "binary 或 base32，文件默认 binary，交互默认 base32")
+	c.Flags().StringVarP(&o.mode, "format", "f", "", "binary、base32 或 qr (离线备份页)，文件默认 binary，交互默认 base32")
 	return c
+}
+
+// 根据输入方式和加密格式设置默认格式及输出路径
+func setEncryptDefaults(c *cobra.Command, o *options) {
+	file := c.Flags().Changed("input")
+	// 仅在省略格式时应用默认值, 显式传入空值也应报错
+	if !c.Flags().Changed("format") {
+		o.mode = format.Base32
+		if file {
+			o.mode = format.Binary
+		}
+	}
+
+	// 文件输入省略 -o 时, 在原文件名后追加对应格式的后缀
+	if file && !c.Flags().Changed("output") {
+		o.output = o.input + binarySuffix
+		switch o.mode {
+		case format.QR:
+			o.output = o.input + qrSuffix
+		case format.Base32:
+			o.output = o.input + textSuffix
+		}
+	}
+}
+
+// 在读取明文和主密码前检查参数组合及输出路径
+func validateEncryptOptions(c *cobra.Command, o *options, noGroup bool) error {
+	file := c.Flags().Changed("input")
+	if o.mode != format.Binary && o.mode != format.Base32 && o.mode != format.QR {
+		return errors.New("加密格式须为 binary、base32 或 qr")
+	}
+
+	// 交互输入没有文件名可供推导, 二维码备份页需要指定保存路径
+	if o.mode == format.QR && !file && o.output == "" {
+		return errors.New("请用 -o backup.html 指定二维码备份页")
+	}
+
+	// 分组仅影响 Base32 文本, 包括二维码下方的备用密文
+	if noGroup && o.mode == format.Binary {
+		return errors.New("--no-group 仅适用于 base32 或 qr")
+	}
+
+	// 默认路径和显式指定的路径都要检查, 避免覆盖已有文件
+	if file || c.Flags().Changed("output") {
+		return storage.CheckOutput(o.output)
+	}
+	return nil
 }
 
 // 在终端中突出显示可复制的 Base32 密文
